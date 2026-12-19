@@ -7,7 +7,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.pisces312.streamclip"
+        applicationId = "com.tby.streamclip"
         minSdk = 26
         targetSdk = 37
         versionCode = 17
