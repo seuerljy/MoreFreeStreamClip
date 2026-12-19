@@ -307,6 +307,16 @@
     <!-- Custom command -->
     <string name="hint_ffmpeg">Enter FFmpeg arguments (without ffmpeg prefix)</string>
     <string name="hint_ffprobe">Enter FFprobe arguments (without ffprobe prefix)</string>
+    <string name="preset_none">(no saved commands)</string>
+    <string name="preset_save">Save</string>
+    <string name="preset_delete">Delete</string>
+    <string name="preset_name_title">Preset name</string>
+    <string name="preset_name_empty">Name cannot be empty</string>
+    <string name="preset_saved">Preset saved</string>
+    <string name="preset_deleted">Preset deleted</string>
+    <string name="pick_input_file">Pick input file</string>
+    <string name="pick_output_dir">Pick output folder</string>
+    <string name="path_not_resolved">Cannot resolve the selected path</string>
 
     <!-- Merge -->
     <string name="merge_selected_count">Selected %d videos</string>

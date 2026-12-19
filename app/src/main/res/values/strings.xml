@@ -296,6 +296,16 @@
     <!-- Custom command -->
     <string name="hint_ffmpeg">输入完整的 FFmpeg 参数（不含 ffmpeg 前缀）</string>
     <string name="hint_ffprobe">输入完整的 FFprobe 参数（不含 ffprobe 前缀）</string>
+    <string name="preset_none">（暂无常用命令）</string>
+    <string name="preset_save">存为常用</string>
+    <string name="preset_delete">删除</string>
+    <string name="preset_name_title">常用命令名称</string>
+    <string name="preset_name_empty">名称不能为空</string>
+    <string name="preset_saved">已保存常用命令</string>
+    <string name="preset_deleted">已删除常用命令</string>
+    <string name="pick_input_file">选输入文件</string>
+    <string name="pick_output_dir">选输出目录</string>
+    <string name="path_not_resolved">无法解析所选路径</string>
 
     <!-- Merge -->
     <string name="merge_selected_count">已选择 %d 个视频</string>

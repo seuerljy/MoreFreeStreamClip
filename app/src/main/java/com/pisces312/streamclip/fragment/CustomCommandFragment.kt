@@ -1,24 +1,36 @@
 package com.pisces312.streamclip.fragment
 
 import com.pisces312.streamclip.R
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.DocumentsContract
 import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
 import android.view.ViewGroup
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.pisces312.streamclip.databinding.FragmentCustomCommandBinding
 import com.arthenica.ffmpegkit.FFprobeKit
 import com.arthenica.ffmpegkit.ReturnCode
+import com.pisces312.streamclip.model.CommandPreset
 import com.pisces312.streamclip.service.FFmpegService
+import com.pisces312.streamclip.util.CommandPathEditor
+import com.pisces312.streamclip.util.CommandPresetStore
+import com.pisces312.streamclip.util.FileUtils
 import com.pisces312.streamclip.util.LogCollector
 import com.pisces312.streamclip.util.SettingsManager
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +47,42 @@ class CustomCommandFragment : Fragment() {
     private var _binding: FragmentCustomCommandBinding? = null
     private val binding get() = _binding!!
 
+    private var presets: List<CommandPreset> = emptyList()
+    private var presetSpinnerReady = false
+
+    private val pickInputFile = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null) return@registerForActivityResult
+        val view = _binding ?: return@registerForActivityResult
+        val path = FileUtils.getPathFromUri(requireContext(), uri)
+        if (path == null) {
+            Toast.makeText(requireContext(), R.string.path_not_resolved, Toast.LENGTH_SHORT).show()
+            return@registerForActivityResult
+        }
+        view.etCommand.setText(
+            CommandPathEditor.replaceInputPath(view.etCommand.text.toString(), path)
+        )
+    }
+
+    private val pickOutputDir = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null) return@registerForActivityResult
+        val view = _binding ?: return@registerForActivityResult
+        val dir = treeUriToPath(uri)
+        if (dir == null) {
+            Toast.makeText(requireContext(), R.string.path_not_resolved, Toast.LENGTH_SHORT).show()
+            return@registerForActivityResult
+        }
+        val command = view.etCommand.text.toString()
+        view.etCommand.setText(
+            CommandPathEditor.replaceOutputPath(command, buildOutputPath(dir, command))
+        )
+    }
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -48,10 +96,146 @@ class CustomCommandFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         setupCommandTypeSpinner()
+        setupPresetSpinner()
 
         binding.btnExecute.setOnClickListener {
             executeCustomCommand()
         }
+
+        binding.btnSavePreset.setOnClickListener {
+            promptSavePreset()
+        }
+
+        binding.btnDeletePreset.setOnClickListener {
+            deleteSelectedPreset()
+        }
+
+        binding.btnPickInput.setOnClickListener {
+            pickInputFile.launch(
+                Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                }
+            )
+        }
+
+        binding.btnPickOutput.setOnClickListener {
+            pickOutputDir.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
+        }
+    }
+
+    private fun setupPresetSpinner() {
+        presets = CommandPresetStore.getAll(requireContext())
+        val names = if (presets.isEmpty()) {
+            listOf(getString(R.string.preset_none))
+        } else {
+            presets.map { it.name }
+        }
+        binding.spinnerPreset.adapter = ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_spinner_dropdown_item,
+            names
+        )
+        binding.btnDeletePreset.isEnabled = presets.isNotEmpty()
+        binding.spinnerPreset.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (!presetSpinnerReady) {
+                    presetSpinnerReady = true
+                    return
+                }
+                presets.getOrNull(position)?.let { applyPreset(it) }
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+    }
+
+    private fun applyPreset(preset: CommandPreset) {
+        val type = if (preset.isFFprobe) CommandType.FFPROBE else CommandType.FFMPEG
+        binding.spinnerCommandType.setSelection(CommandType.entries.indexOf(type))
+        binding.etCommand.setText(preset.command)
+    }
+
+    private fun selectedPreset(): CommandPreset? =
+        presets.getOrNull(binding.spinnerPreset.selectedItemPosition)
+
+    private fun promptSavePreset() {
+        val command = binding.etCommand.text.toString().trim()
+        if (command.isEmpty()) {
+            Toast.makeText(requireContext(), R.string.enter_ffmpeg_command, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val nameInput = EditText(requireContext()).apply { setText(selectedPreset()?.name.orEmpty()) }
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.preset_name_title)
+            .setView(nameInput)
+            .setPositiveButton(R.string.save) { _, _ ->
+                val name = nameInput.text.toString().trim()
+                if (name.isEmpty()) {
+                    Toast.makeText(requireContext(), R.string.preset_name_empty, Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                val type = CommandType.entries[binding.spinnerCommandType.selectedItemPosition]
+                CommandPresetStore.save(requireContext(), CommandPreset(name, type == CommandType.FFPROBE, command))
+                Toast.makeText(requireContext(), R.string.preset_saved, Toast.LENGTH_SHORT).show()
+                reloadPresets(name)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun deleteSelectedPreset() {
+        val preset = selectedPreset() ?: return
+        CommandPresetStore.delete(requireContext(), preset.name)
+        Toast.makeText(requireContext(), R.string.preset_deleted, Toast.LENGTH_SHORT).show()
+        reloadPresets(null)
+    }
+
+    private fun reloadPresets(selectName: String?) {
+        presetSpinnerReady = false
+        setupPresetSpinner()
+        val index = presets.indexOfFirst { it.name == selectName }
+        if (index > 0) {
+            binding.spinnerPreset.setSelection(index)
+        }
+        presetSpinnerReady = true
+    }
+
+    private fun treeUriToPath(uri: Uri): String? {
+        val docId = try {
+            DocumentsContract.getTreeDocumentId(uri)
+        } catch (_: Exception) {
+            return null
+        }
+        val split = docId.split(":", limit = 2)
+        if (split.size < 2) return null
+        val relative = split[1].trim('/')
+        val root = if (split[0].equals("primary", ignoreCase = true)) {
+            android.os.Environment.getExternalStorageDirectory().toString()
+        } else {
+            "/storage/${split[0]}"
+        }
+        return if (relative.isEmpty()) root else "$root/$relative"
+    }
+
+    private fun buildOutputPath(dirPath: String, command: String): String {
+        parseOutputPath(command)
+            ?.substringAfterLast('/')
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { return "$dirPath/$it" }
+
+        val input = parseInputPath(command)
+        val base = input
+            ?.substringAfterLast('/')
+            ?.substringBeforeLast('.')
+            ?.takeIf { it.isNotEmpty() }
+            ?: "output"
+        val ext = input
+            ?.substringAfterLast('.', "")
+            ?.takeIf { it.isNotEmpty() && !it.contains('/') }
+            ?: "mp4"
+        return "$dirPath/${base}_out.$ext"
     }
 
     private fun setupCommandTypeSpinner() {
