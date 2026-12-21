@@ -12,7 +12,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
 import android.view.ViewGroup
-import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -48,7 +47,8 @@ class CustomCommandFragment : Fragment() {
     private val binding get() = _binding!!
 
     private var presets: List<CommandPreset> = emptyList()
-    private var presetSpinnerReady = false
+    private var currentPreset: CommandPreset? = null
+    private var suppressTypeExample = false
 
     private val pickInputFile = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -96,7 +96,7 @@ class CustomCommandFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         setupCommandTypeSpinner()
-        setupPresetSpinner()
+        setupPresetList()
 
         binding.btnExecute.setOnClickListener {
             executeCustomCommand()
@@ -124,40 +124,39 @@ class CustomCommandFragment : Fragment() {
         }
     }
 
-    private fun setupPresetSpinner() {
+    private fun setupPresetList() {
         presets = CommandPresetStore.getAll(requireContext())
-        val names = if (presets.isEmpty()) {
-            listOf(getString(R.string.preset_none))
-        } else {
-            presets.map { it.name }
-        }
-        binding.spinnerPreset.adapter = ArrayAdapter(
+        binding.lvPresets.adapter = ArrayAdapter(
             requireContext(),
-            android.R.layout.simple_spinner_dropdown_item,
-            names
+            R.layout.item_command_preset,
+            presets.map { it.name }
         )
-        binding.btnDeletePreset.isEnabled = presets.isNotEmpty()
-        binding.spinnerPreset.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (!presetSpinnerReady) {
-                    presetSpinnerReady = true
-                    return
-                }
-                presets.getOrNull(position)?.let { applyPreset(it) }
-            }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        binding.lvPresets.emptyView = binding.tvPresetEmpty
+        binding.lvPresets.setOnItemClickListener { _, _, position, _ ->
+            val preset = presets.getOrNull(position) ?: return@setOnItemClickListener
+            currentPreset = preset
+            binding.btnDeletePreset.isEnabled = true
+            applyPreset(preset)
         }
+
+        currentPreset = currentPreset?.let { saved -> presets.firstOrNull { it.name == saved.name } }
+        binding.lvPresets.clearChoices()
+        val index = presets.indexOfFirst { it.name == currentPreset?.name }
+        if (index >= 0) {
+            binding.lvPresets.setItemChecked(index, true)
+        }
+        binding.btnDeletePreset.isEnabled = currentPreset != null
     }
 
     private fun applyPreset(preset: CommandPreset) {
         val type = if (preset.isFFprobe) CommandType.FFPROBE else CommandType.FFMPEG
-        binding.spinnerCommandType.setSelection(CommandType.entries.indexOf(type))
+        val index = CommandType.entries.indexOf(type)
+        if (binding.spinnerCommandType.selectedItemPosition != index) {
+            suppressTypeExample = true
+            binding.spinnerCommandType.setSelection(index)
+        }
         binding.etCommand.setText(preset.command)
     }
-
-    private fun selectedPreset(): CommandPreset? =
-        presets.getOrNull(binding.spinnerPreset.selectedItemPosition)
 
     private fun promptSavePreset() {
         val command = binding.etCommand.text.toString().trim()
@@ -166,7 +165,7 @@ class CustomCommandFragment : Fragment() {
             return
         }
 
-        val nameInput = EditText(requireContext()).apply { setText(selectedPreset()?.name.orEmpty()) }
+        val nameInput = EditText(requireContext())
         AlertDialog.Builder(requireContext())
             .setTitle(R.string.preset_name_title)
             .setView(nameInput)
@@ -177,29 +176,22 @@ class CustomCommandFragment : Fragment() {
                     return@setPositiveButton
                 }
                 val type = CommandType.entries[binding.spinnerCommandType.selectedItemPosition]
-                CommandPresetStore.save(requireContext(), CommandPreset(name, type == CommandType.FFPROBE, command))
+                val preset = CommandPreset(name, type == CommandType.FFPROBE, command)
+                CommandPresetStore.save(requireContext(), preset)
+                currentPreset = preset
                 Toast.makeText(requireContext(), R.string.preset_saved, Toast.LENGTH_SHORT).show()
-                reloadPresets(name)
+                setupPresetList()
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
     private fun deleteSelectedPreset() {
-        val preset = selectedPreset() ?: return
+        val preset = currentPreset ?: return
         CommandPresetStore.delete(requireContext(), preset.name)
+        currentPreset = null
         Toast.makeText(requireContext(), R.string.preset_deleted, Toast.LENGTH_SHORT).show()
-        reloadPresets(null)
-    }
-
-    private fun reloadPresets(selectName: String?) {
-        presetSpinnerReady = false
-        setupPresetSpinner()
-        val index = presets.indexOfFirst { it.name == selectName }
-        if (index > 0) {
-            binding.spinnerPreset.setSelection(index)
-        }
-        presetSpinnerReady = true
+        setupPresetList()
     }
 
     private fun treeUriToPath(uri: Uri): String? {
@@ -258,6 +250,11 @@ class CustomCommandFragment : Fragment() {
                         CommandType.FFPROBE -> getString(R.string.hint_ffprobe)
                     }
                     binding.tvCommandHint.text = hint
+
+                    if (suppressTypeExample) {
+                        suppressTypeExample = false
+                        return
+                    }
 
                     // 填入示例命令
                     when (CommandType.entries[position]) {

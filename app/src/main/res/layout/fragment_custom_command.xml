@@ -35,21 +35,14 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:layout_marginBottom="8dp">
-
-        <Spinner
-            android:id="@+id/spinnerPreset"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:background="@drawable/bg_input" />
+        android:gravity="end"
+        android:layout_marginBottom="4dp">
 
         <Button
             android:id="@+id/btnSavePreset"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/preset_save"
-            android:layout_marginStart="8dp" />
+            android:text="@string/preset_save" />
 
         <Button
             android:id="@+id/btnDeletePreset"
@@ -59,6 +52,30 @@
             android:layout_marginStart="8dp" />
 
     </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="96dp"
+        android:layout_marginBottom="8dp">
+
+        <ListView
+            android:id="@+id/lvPresets"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:choiceMode="singleChoice"
+            android:background="@drawable/bg_input" />
+
+        <TextView
+            android:id="@+id/tvPresetEmpty"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:text="@string/preset_none"
+            android:textColor="@color/gray_400"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
+    </FrameLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
