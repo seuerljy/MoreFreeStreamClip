@@ -12,9 +12,9 @@ object TabOrderManager {
     // Master list of all tabs. New tabs are appended to the end by default.
     // When adding a new tab, also update: TAB_ICONS, MainPagerAdapter, MainActivity, TabOrderActivity.
     val DEFAULT_ORDER = if (BuildConfig.DEBUG) {
-        listOf("settings", "trim", "merge", "extract", "compress", "native_compress", "audio_compress", "audio_editor", "custom", "metadata")
+        listOf("settings", "trim", "trim2", "merge", "extract", "compress", "native_compress", "audio_compress", "audio_editor", "custom", "metadata")
     } else {
-        listOf("settings", "trim", "merge", "extract", "compress", "audio_compress", "audio_editor", "custom", "metadata")
+        listOf("settings", "trim", "trim2", "merge", "extract", "compress", "audio_compress", "audio_editor", "custom", "metadata")
     }
 
     val TAB_ICONS = mapOf(
