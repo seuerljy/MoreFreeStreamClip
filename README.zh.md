@@ -1,127 +1,29 @@
-# StreamClip（轻剪辑）
+# 自由剪流（MoreFreeStreamClip）
 
-基于 FFmpeg 的 Android 视频处理工具。
+[pisces312/StreamClip](https://github.com/pisces312/StreamClip)（轻剪辑）的个人修改版，基于上游 2.3.1（`d5df09e`）。上游的完整功能说明见原仓库。
 
-[![GitHub release](https://img.shields.io/github/v/release/pisces312/StreamClip)](https://github.com/pisces312/StreamClip/releases)
-[![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+## ✨ 本仓库新增的功能
 
----
+### 自定义命令页
 
-## ✨ 核心亮点
+- **常用命令**：把常用的 FFmpeg / FFprobe 命令存成条目，之后从列表里点一下就填回命令框；可删除，同名保存直接覆盖。
+- **选输入文件 / 选输出目录**：用系统文件选择器选文件，解析出的真实路径自动写回命令，不用再手打绝对路径。
 
-### ⚡ 无损瞬间完成
+### 无损截取
 
-| 功能 | 原理 | 速度 |
-|---|---|---|
-| 视频裁剪 | `-c copy` 流复制，不重新编码 | 秒级 |
-| 音频提取 | 直接抽取音频流，无损导出 | 秒级 |
-| 视频合并 | 拼接容器，不触碰音视频数据 | 秒级 |
+- **无损截取2**：该页面的代码原本就在仓库里，但没有放进默认标签列表，现已加入默认标签。
 
-> 所有无损操作均直接复制原始数据流，**不重新编码**，既保证画质零损失，又实现秒级完成。
+## 🔧 相较原仓库的改动
 
-### 📸 完整元数据保留
+| 改动 | 说明 |
+| --- | --- |
+| 独立包名与显示名 | `applicationId` 改为 `com.tby.streamclip`，显示名改为「自由剪流」，可与正版 StreamClip 并存安装 |
+| 常用命令改为列表 | 下拉只在选中项变化时回调，重复点同一条没有反应；改为列表后每次点击都会把保存的命令填回命令框 |
+| 存为常用不预填名称 | 名称框为空，同名仍然直接覆盖 |
+| 输入框不被软键盘遮挡 | 命令输入框移到页面顶部并改为固定高度，其余控件挪到它下面 |
+| 无损截取2 进入默认标签 | `TabOrderManager.DEFAULT_ORDER` 加入 `trim2` |
 
-- **拍摄时间** — 保留原始拍摄时间戳
-- **GPS 地理位置** — 经纬度信息完整保留，Android 图库可识别
-- **设备信息** — 相机型号、制造商等 EXIF 信息
-- **旋转角度** — 视频方向标记不丢失
-
-> 即使经过压缩处理，元数据依然可以通过 `-map_metadata 0` 完整保留到输出文件。
-
-### 🚀 硬件编码压缩
-
-- **MediaCodec 硬编码** — 利用手机 GPU 编解码器，速度极快
-- **H.264 / H.265 双支持** — 根据需求选择兼容性或压缩率
-- **软硬编码自由切换** — 硬编码失败自动回退软编码
-- **压缩后元数据仍在** — 拍摄时间、GPS 等关键信息不丢失
-
----
-
-## 🛠 功能一览
-
-| 功能 | 说明 |
-|---|---|
-| 视频裁剪 | 选择时间范围，无损裁剪视频片段 |
-| 音频提取 | 从视频中提取音频，支持 AAC / MP3 / FLAC / WAV |
-| 视频合并 | 将多个视频按顺序拼接为一个文件 |
-| 视频压缩 | 硬编码 / 软编码可选，支持 H.264 / H.265 |
-| 自定义 FFmpeg | 输入任意 FFmpeg 参数，带实时日志输出 |
-
----
-
-## 📊 实时进度
-
-- 百分比
-- 已用时间
-- 预估剩余时间
-- 输出文件大小
-
-## 🔄 批量处理
-
-支持任务队列和状态追踪，多个任务自动排队依次执行。
-
-## 🌐 多语言
-
-- 🇨🇳 简体中文
-- 🇺🇸 English
-
-## 🔒 防休眠
-
-执行期间保持屏幕常亮（默认开启），避免后台被系统清理。
-
----
-
-## 🏗 技术栈
-
-- Kotlin + Android SDK 35
-- FFmpeg-kit 6.0（arm64 自编译）
-- Material Design 3
-- ViewPager2 + TabLayout
-
----
-
-## 📥 下载与构建
-
-前往 [Releases](https://github.com/pisces312/StreamClip/releases) 下载预编译 APK。
-
-```bash
-./gradlew assembleRelease
-```
-
-需要配置签名环境变量：`KEY_ALIAS`、`KEY_PASSWORD`、`KEY_STORE`、`KEY_STORE_PASSWORD`
-
----
-
-## 📜 版本历史
-
-| 版本 | 更新内容 |
-|---|---|
-| **v1.3.1** | 批处理队列、帧率控制、双语 README |
-| **v1.3.0** | 自定义 FFmpeg 命令页面、GPS 元数据修复 |
-| **v1.2.0** | 视频压缩（硬编码+软编码）、GPS 元数据保留、捐赠功能 |
-| **v1.1.0** | 压缩功能重构，H.264/H.265 Tab 切换 |
-| **v1.0.0** | 初始版本：裁剪 / 音频提取 / 合并 |
-
----
-
-## ☕ 捐赠
-
-如果这个项目对你有帮助，欢迎支持维护：
-
-<div align="center">
-  <table>
-    <tr>
-      <td align="center" width="50%">
-        <img src="app/src/main/assets/donate-alipay.png" width="200" alt="支付宝"><br>
-        <b>支付宝</b>
-      </td>
-      <td align="center" width="50%">
-        <img src="app/src/main/assets/donate-wechat.png" width="200" alt="微信"><br>
-        <b>微信</b>
-      </td>
-    </tr>
-  </table>
-</div>
+`namespace` 仍为 `com.pisces312.streamclip`，代码包名没有改动。
 
 ---
 
